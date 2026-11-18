@@ -20,13 +20,13 @@ from typing import Any
 
 import numpy as np
 import rasterio as rio
-from rasterio import Affine
+from affine import Affine
 from rasterio.crs import CRS
 from rasterio.dtypes import can_cast_dtype
-from rasterio.enums import MaskFlags
+from rasterio.enums import MaskFlags, Resampling
 from rasterio.io import DatasetReader, DatasetWriter
 from rasterio.transform import TransformMethodsMixin, array_bounds
-from rasterio.warp import Resampling, reproject
+from rasterio.warp import reproject
 from rasterio.windows import Window, WindowMethodsMixin
 
 from homonim import utils
@@ -298,7 +298,9 @@ class RasterArray(TransformMethodsMixin, WindowMethodsMixin):
             nodata=self._nodata,
         )
 
-    def _convert_array_dtype(self, dtype: str, nodata: float | None = None) -> np.array:
+    def _convert_array_dtype(
+        self, dtype: str, nodata: float | None = None
+    ) -> np.ndarray:
         """Return the image array converted to dtype, rounding and clipping when
         dtype is integer.  Passing nodata will set invalid areas in the returned array
         to this value.
@@ -315,7 +317,7 @@ class RasterArray(TransformMethodsMixin, WindowMethodsMixin):
         nodata_unchanged = (
             nodata is None
             or self._nodata is None
-            or utils.nan_equals(nodata, self.nodata)
+            or utils.nan_equals(nodata, self._nodata)
         )
         if safe_cast and nodata_unchanged:
             return self._array.astype(dtype, copy=False)
@@ -325,10 +327,8 @@ class RasterArray(TransformMethodsMixin, WindowMethodsMixin):
         array = self._array.astype(np.promote_types(self.dtype, dtype), copy=True)
 
         # round if converting from float to integer dtype
-        rounded = False
         if np.issubdtype(self.dtype, np.floating) and np.issubdtype(dtype, np.integer):
             np.round(array, out=array)
-            rounded = True
 
         # clip if converting to integer dtype with smaller range than current dtype
         if np.issubdtype(dtype, np.integer):
@@ -346,10 +346,8 @@ class RasterArray(TransformMethodsMixin, WindowMethodsMixin):
         with np.errstate(invalid='ignore', over='ignore'):
             array = array.astype(dtype, copy=False, casting='unsafe')
 
-        # set the nodata value if it has changed, or may be invalid after rounding
-        if not nodata_unchanged or (
-            nodata is not None and not self._nodata and rounded
-        ):
+        # set the nodata value if it has changed
+        if not nodata_unchanged:
             nodata_mask = utils.nan_equals(self._array, self._nodata)
             array[nodata_mask] = nodata
 
@@ -361,7 +359,7 @@ class RasterArray(TransformMethodsMixin, WindowMethodsMixin):
             self._array.copy(), self._crs, self._transform, nodata=self._nodata
         )
 
-    def mask(self) -> np.ndarray[bool]:
+    def mask(self) -> np.ndarray:
         """Return the 2D mask of valid array pixels, as the OR of the individual band
         masks.
         """
