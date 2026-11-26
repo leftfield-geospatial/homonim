@@ -21,7 +21,6 @@ from math import ceil, prod
 from typing import ParamSpec, TypeVar
 
 import numpy as np
-from rasterio._io import Affine
 from rasterio.enums import ColorInterp, Resampling
 from rasterio.io import DatasetReader, DatasetWriter
 from rasterio.windows import Window
@@ -91,6 +90,21 @@ def round_window_to_grid(win: Window) -> Window:
     )
 
 
+def intersection(win1: Window, win2: Window) -> Window:
+    """Return the intersection of win1 and win2.
+
+    This is a replacement for :func:`rasterio.windows.intersection` to return an
+    empty window when there is no intersection, rather than raising an exception.
+    """
+    col_off = max(win1.col_off, win2.col_off)
+    row_off = max(win1.row_off, win2.row_off)
+    width = min(win1.col_off + win1.width, win2.col_off + win2.width) - col_off
+    width = max(width, 0)
+    height = min(win1.row_off + win1.height, win2.row_off + win2.height) - row_off
+    height = max(height, 0)
+    return Window(col_off, row_off, width, height)
+
+
 def validate_threads(threads: int) -> int:
     """Validate and convert the threads parameter for concurent processing of image
     blocks.
@@ -140,18 +154,3 @@ def get_resampling(
     from_area = abs(prod(from_res))
     to_area = abs(prod(to_res))
     return downsampling if from_area <= to_area else upsampling
-
-
-def from_bounds(
-    left: float, bottom: float, right: float, top: float, transform: Affine
-) -> Window:
-    """Return a window given its bounds and geo-referencing ``transform``.
-
-    This is a replacement for ``rasterio.windows.from_bounds()`` that uses Python
-    rather than NumPy floats for better precision.
-    """
-    cnrs = [(left, top), (right, top), (right, bottom), (left, bottom)]
-    cols, rows = zip(*[~transform * cnr for cnr in cnrs], strict=True)
-    row_start, row_stop = min(rows), max(rows)
-    col_start, col_stop = min(cols), max(cols)
-    return Window(col_start, row_start, col_stop - col_start, row_stop - row_start)

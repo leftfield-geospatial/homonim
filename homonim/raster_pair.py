@@ -31,7 +31,7 @@ from rasterio.io import DatasetReader
 from rasterio.transform import array_bounds
 from rasterio.vrt import WarpedVRT
 from rasterio.warp import transform_bounds
-from rasterio.windows import Window, intersection
+from rasterio.windows import Window
 
 from homonim import utils
 from homonim.enums import ProcCrs
@@ -148,19 +148,26 @@ class RasterPairReader:
                     stacklevel=2,
                 )
 
-            # create windows of the source / reference extents that allow reprojections
-            # without loss of data
-            ref_win = utils.from_bounds(*src_im.bounds, ref_im.transform)
-            self._ref_win = utils.expand_window_to_grid(ref_win)
-            ref_ranges = np.array(self._ref_win.toranges()).T
-            if any(ref_ranges[0] < 0) or any(ref_ranges[1] > ref_im.shape):
+            # create reference & source windows of their intersection extents that allow
+            # source <-> reference reprojections without loss of data
+            ref_win = ref_im.window(*src_im.bounds)
+            ref_ranges = np.array(ref_win.toranges()).T
+            if any(ref_ranges[1] < 0) or any(ref_ranges[0] > ref_im.shape):
                 raise HomonimError(
-                    f"Reference '{ref_name}' extent does does not cover the source "
+                    f"Reference '{ref_name}' extent does not overlap the source "
                     f"'{src_name}'."
                 )
-            src_win = utils.from_bounds(
-                *ref_im.window_bounds(self._ref_win), src_im.transform
-            )
+            elif any(ref_ranges[0] < 0) or any(ref_ranges[1] > ref_im.shape):
+                warnings.warn(
+                    f"Reference '{ref_name}' extent does not fully cover the "
+                    f"source '{src_name}'",
+                    category=HomonimWarning,
+                    stacklevel=2,
+                )
+            ref_win = ref_win.crop(*ref_im.shape)
+            src_win = src_im.window(*ref_im.window_bounds(ref_win))
+            src_win = src_win.crop(*src_im.shape)
+            self._ref_win = utils.expand_window_to_grid(ref_win)
             self._src_win = utils.expand_window_to_grid(src_win)
 
         except Exception:
@@ -359,15 +366,16 @@ class RasterPairReader:
         block_shape = self._find_block_shape(max_block_mem=max_block_mem)
         if np.any(np.array(block_shape) <= overlap):
             raise HomonimError(
-                f'Block shape {block_shape} is smaller than the overlap {overlap}.  '
-                f"Increase 'max_block_mem'."
+                f'Block shape {block_shape} is less than or equal to the overlap '
+                f"{overlap} in one or both dimensions.  Increase 'max_block_mem'."
             )
 
         # initialise block formation variables
+        ref_src_vars = (self._ref_win, self._ref_im, self._src_win, self._src_im)
         if self.proc_crs is ProcCrs.ref:
-            proc_win, proc_im, other_im = (self._ref_win, self._ref_im, self._src_im)
+            proc_win, proc_im, other_win, other_im = ref_src_vars
         else:
-            proc_win, proc_im, other_im = (self._src_win, self._src_im, self._ref_im)
+            other_win, other_im, proc_win, proc_im = ref_src_vars
         block_ranges = [
             range(start, stop, step)
             for (start, stop), step in zip(
@@ -390,9 +398,9 @@ class RasterPairReader:
                     block_shape[1] + 2 * overlap[1],
                     block_shape[0] + 2 * overlap[0],
                 )
-                proc_in_block = intersection(proc_in_block, proc_win)
+                proc_in_block = utils.intersection(proc_in_block, proc_win)
                 proc_out_block = Window(*ul[::-1], *block_shape[::-1])
-                proc_out_block = intersection(proc_out_block, proc_win)
+                proc_out_block = utils.intersection(proc_out_block, proc_win)
 
                 # Create matching 'other' space windows:
                 # - other_in_block boundaries are expanded to ensure reprojecting
@@ -400,17 +408,14 @@ class RasterPairReader:
                 #   pixels.  This means consecutive other_in_blocks may overlap by more
                 #   than 'overlap'.
                 # - Consecutive other_out_block's will be exactly adjacent.
-
-                # use utils.from_bounds() rather than other_im.window() to avoid
-                # floating point precision issues
-                other_in_block = utils.from_bounds(
-                    *proc_im.window_bounds(proc_in_block), other_im.transform
-                )
+                other_in_block = other_im.window(*proc_im.window_bounds(proc_in_block))
                 other_in_block = utils.expand_window_to_grid(other_in_block)
-                other_out_block = utils.from_bounds(
-                    *proc_im.window_bounds(proc_out_block), other_im.transform
+                other_in_block = utils.intersection(other_in_block, other_win)
+                other_out_block = other_im.window(
+                    *proc_im.window_bounds(proc_out_block)
                 )
                 other_out_block = utils.round_window_to_grid(other_out_block)
+                other_out_block = utils.intersection(other_out_block, other_win)
 
                 # yield a BlockPair
                 yield BlockPair.from_proc_other(
