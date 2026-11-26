@@ -117,8 +117,8 @@ def array_50cm_float(array_100cm_float) -> np.ndarray:
 @pytest.fixture
 def transform_100cm() -> Affine:
     """Georeferencing transform with 100cm resolution."""
-    # North-up, with origin at (5, -5)
-    return Affine(1, 0, 0, 0, -1, 0) * Affine.translation(5, 5)
+    # North-up, with origin at (100, -100)
+    return Affine(1, 0, 0, 0, -1, 0) * Affine.translation(100, 100)
 
 
 @pytest.fixture
@@ -131,10 +131,11 @@ def transform_50cm(transform_100cm) -> Affine:
 
 @pytest.fixture
 def transform_45cm(transform_100cm) -> dict:
-    """Georeferencing transform with the origin of transform_100cm shifted by half a
-    pixel, and 45cm resolution.
+    """Georeferencing transform with the origin of transform_100cm shifted, and 45cm
+    resolution.
     """
-    return transform_100cm * Affine.scale(0.45) * Affine.translation(-0.5, -0.5)
+    # NOTE: shifting by half a pixel which can result in *out_block rounding issues
+    return transform_100cm * Affine.scale(0.45) * Affine.translation(-0.4, -0.4)
 
 
 @pytest.fixture
@@ -430,6 +431,29 @@ def ref_file_wgs84_100cm_float(
     transform *= Affine.translation(-1, -1)
 
     profile = create_profile(array, transform, crs=crs)
+    with rio.open(file, 'w', **profile) as ds:
+        ds.write(array, indexes=1)
+    return file
+
+
+@pytest.fixture
+def src_file_partial_100cm_float(
+    tmp_path: Path, array_100cm_float, transform_100cm
+) -> Path:
+    """Single band float32 GeoTIFF with 100cm resolution with extents covering a quarter
+    of src_file_100cm_float.
+    """
+    file = tmp_path.joinpath('float_100cm_partial_src.tif')
+    mid = [int(s / 2) for s in array_100cm_float.shape]
+    transform = transform_100cm * Affine.translation(mid[1], -mid[0])
+    array = np.zeros_like(array_100cm_float)
+    array[mid[0] :, : mid[1]] = array_100cm_float[: mid[0], mid[1] :]
+
+    # replicate boundary pixels of the overlapping section
+    array[: mid[0], : mid[1]] = array[mid[0], : mid[1]]
+    array[:, mid[1] :] = array[:, mid[1] - 1].reshape(-1, 1)
+
+    profile = create_profile(array, transform)
     with rio.open(file, 'w', **profile) as ds:
         ds.write(array, indexes=1)
     return file
