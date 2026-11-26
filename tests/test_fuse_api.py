@@ -14,6 +14,7 @@
 # Homonim. If not, see <https://www.gnu.org/licenses/>.
 
 import itertools
+from contextlib import ExitStack
 from pathlib import Path
 
 import pytest
@@ -79,14 +80,19 @@ def test_overwrite(
 @pytest.mark.parametrize(
     'src_file, ref_file, model, kernel_shape, max_block_mem',
     [
-        ('src_file_45cm_float', 'ref_file_100cm_float', Model.gain, (1, 1), 2.e-4),
-        ('src_file_45cm_float', 'ref_file_100cm_float', Model.gain_blk_offset, (1, 1), 1.e-3),
-        ('src_file_45cm_float', 'ref_file_100cm_float', Model.gain_offset, (5, 5), 1.e-3),
-        ('src_file_100cm_float', 'ref_file_45cm_float', Model.gain, (1, 1), 2.e-4),
-        ('src_file_100cm_float', 'ref_file_45cm_float', Model.gain_blk_offset, (1, 1), 1.e-3),
-        ('src_file_100cm_float', 'ref_file_45cm_float', Model.gain_offset, (5, 5), 1.e-3),
-        ('src_file_45cm_float', 'ref_file_wgs84_100cm_float', Model.gain_blk_offset, (1, 1), 1.e-3),
-        ('src_file_wgs84_100cm_float', 'ref_file_45cm_float', Model.gain_blk_offset, (1, 1), 1.e-3),
+        # ~full coverage
+        ('src_file_45cm_float', 'src_file_100cm_float', Model.gain, (1, 1), 2.e-4),
+        ('src_file_45cm_float', 'src_file_100cm_float', Model.gain_blk_offset, (1, 1), 1.e-3),
+        ('src_file_45cm_float', 'src_file_100cm_float', Model.gain_offset, (5, 5), 1.e-3),
+        ('src_file_100cm_float', 'src_file_45cm_float', Model.gain, (1, 1), 2.e-4),
+        ('src_file_100cm_float', 'src_file_45cm_float', Model.gain_blk_offset, (1, 1), 1.e-3),
+        ('src_file_100cm_float', 'src_file_45cm_float', Model.gain_offset, (5, 5), 1.e-3),
+        # different CRSs
+        ('src_file_45cm_float', 'src_file_wgs84_100cm_float', Model.gain_blk_offset, (1, 1), 1.e-3),
+        ('src_file_wgs84_100cm_float', 'src_file_45cm_float', Model.gain_blk_offset, (1, 1), 1.e-3),
+        # partial coverage
+        ('src_file_45cm_float', 'src_file_partial_100cm_float', Model.gain_blk_offset, (1, 1), 2.e-4),
+        ('src_file_partial_100cm_float', 'src_file_45cm_float',  Model.gain_blk_offset, (1, 1), 2.e-4),
     ]
 )  # fmt: skip
 def test_corr_content(
@@ -98,24 +104,43 @@ def test_corr_content(
     tmp_path: Path,
     request: FixtureRequest,
 ):
-    """Test the corrected image content with different source / reference images,
-    and model etc combinations.
+    """Test the corrected image content with different coverage source & reference
+    images, and model etc combinations.
     """
     src_file = request.getfixturevalue(src_file)
     ref_file = request.getfixturevalue(ref_file)
     corr_file = tmp_path.joinpath('corrected.tif')
-    raster_fuse = RasterFuse(src_file, ref_file)
-    with raster_fuse:
-        raster_fuse.process(corr_file, model, kernel_shape, max_block_mem=max_block_mem)
-    assert corr_file.exists()
+    with ExitStack() as stack:
+        rf = stack.enter_context(RasterFuse(src_file, ref_file))
+        rf.process(corr_file, model, kernel_shape, max_block_mem=max_block_mem)
+        assert corr_file.exists()
 
-    with rio.open(src_file, 'r') as src_ds, rio.open(corr_file, 'r') as corr_ds:
-        src_array = src_ds.read(indexes=1)
-        src_mask = src_ds.dataset_mask().astype('bool', copy=False)
-        out_array = corr_ds.read(indexes=1)
-        out_mask = corr_ds.dataset_mask().astype('bool', copy=False)
-        assert (out_mask == src_mask).all()
-        assert out_array[out_mask] == pytest.approx(src_array[src_mask], abs=2)
+        # window of expected valid data in the corrected image
+        if rf.proc_crs is ProcCrs.ref:
+            # ref_out_blocks are formed to cover rf._ref_win, then converted to
+            # src_out_blocks and rounded
+            src_win = rf._src_im.window(*rf._ref_im.window_bounds(rf._ref_win))
+            src_win = src_win.crop(*rf._src_im.shape)
+            src_win = utils.round_window_to_grid(src_win)
+        else:
+            # src_out_blocks are formed to cover rf._src_win
+            src_win = rf._src_win
+
+        # test the corrected image mask and contents inside src_win
+        src_ds = stack.enter_context(rio.open(src_file))
+        corr_ds = stack.enter_context(rio.open(corr_file))
+        src_mask = src_ds.dataset_mask(window=src_win).view('bool')
+        corr_mask = corr_ds.dataset_mask(window=src_win).view('bool')
+        assert (corr_mask == src_mask).all()
+
+        src_array = src_ds.read(indexes=1, window=src_win)
+        corr_array = corr_ds.read(indexes=1, window=src_win)
+        assert corr_array[corr_mask] == pytest.approx(src_array[corr_mask], abs=2)
+
+        # test the corrected image is nodata outside of src_win
+        corr_mask = corr_ds.dataset_mask().view('bool')
+        corr_mask[*src_win.toslices()] = False
+        assert ~corr_mask.all()
 
 
 @pytest.mark.parametrize('driver', Driver)
