@@ -34,8 +34,8 @@ from homonim.raster_pair import RasterPairReader
 @pytest.mark.parametrize(
     'src_file, ref_file, expected_proc_crs',
     [
-        ('src_file_50cm_float', 'src_file_100cm_float', ProcCrs.ref),
-        ('src_file_100cm_float', 'src_file_50cm_float', ProcCrs.src),
+        ('file_50cm_float', 'file_100cm_float', ProcCrs.ref),
+        ('file_100cm_float', 'file_50cm_float', ProcCrs.src),
     ],
 )
 def test_init(
@@ -54,9 +54,9 @@ def test_init(
         assert rp._ref_win == Window(0, 0, *ref_im.shape[::-1])
 
 
-def test_ctx(src_file_100cm_float: Path):
+def test_ctx(file_100cm_float: Path):
     """Test context management."""
-    with RasterPairReader(src_file_100cm_float, src_file_100cm_float) as rp:
+    with RasterPairReader(file_100cm_float, file_100cm_float) as rp:
         assert not rp._src_im.closed
         assert not rp._ref_im.closed
         assert not rp.closed
@@ -66,16 +66,16 @@ def test_ctx(src_file_100cm_float: Path):
     assert rp.closed
 
 
-def test_no_coverage_error(src_file_100cm_float, landsat_ref_file):
+def test_no_coverage_error(file_100cm_float, landsat_ref_file):
     """Test an error is raised when the reference does not overlap the source."""
     with pytest.raises(HomonimError, match='does not overlap'):
-        _ = RasterPairReader(src_file_100cm_float, landsat_ref_file)
+        _ = RasterPairReader(file_100cm_float, landsat_ref_file)
 
 
-def test_partial_coverage_warning(src_file_100cm_float, src_file_partial_100cm_float):
+def test_partial_coverage_warning(file_100cm_float, file_partial_100cm_float):
     """Test a warning is raised when the reference partially covers the source."""
     with pytest.warns(HomonimWarning, match='does not fully cover'):
-        _ = RasterPairReader(src_file_100cm_float, src_file_partial_100cm_float)
+        _ = RasterPairReader(file_100cm_float, file_partial_100cm_float)
 
 
 def test_band_count_error(file_rgba, file_byte):
@@ -84,27 +84,27 @@ def test_band_count_error(file_rgba, file_byte):
         _ = RasterPairReader(file_rgba, file_byte)
 
 
-def test_block_shape_error(src_file_100cm_float):
+def test_block_shape_error(file_100cm_float):
     """Test an error is raised when the block shape is smaller than the overlap."""
     # test auto block shape smaller than overlap
-    with RasterPairReader(src_file_100cm_float, src_file_100cm_float) as rp:
+    with RasterPairReader(file_100cm_float, file_100cm_float) as rp:
         with pytest.raises(HomonimError, match='less than or equal to the overlap'):
             _ = list(rp._block_pairs(overlap=(5, 5), max_block_mem=1.0e-4))
 
 
-def test_non_nup_error(src_file_100cm_float, src_file_sup_100cm_float):
+def test_non_nup_error(file_100cm_float, file_sup_100cm_float):
     """Test non North-up images raise errors."""
     with pytest.raises(HomonimError, match='North-up'):
-        with RasterPairReader(src_file_100cm_float, src_file_sup_100cm_float):
+        with RasterPairReader(file_100cm_float, file_sup_100cm_float):
             pass
     with pytest.raises(HomonimError, match='North-up'):
-        with RasterPairReader(src_file_sup_100cm_float, src_file_100cm_float):
+        with RasterPairReader(file_sup_100cm_float, file_100cm_float):
             pass
 
 
-def test_ctx_closed_error(src_file_100cm_float):
+def test_ctx_closed_error(file_100cm_float):
     """Test that using a closed context raises an error."""
-    rp = RasterPairReader(src_file_100cm_float, src_file_100cm_float)
+    rp = RasterPairReader(file_100cm_float, file_100cm_float)
     bp = next(iter(rp._block_pairs()))
     rp.close()
     with pytest.raises(RuntimeError, match='closed'):
@@ -119,24 +119,24 @@ def test_ctx_closed_error(src_file_100cm_float):
 # common parameterss for _block_pairs() tests
 block_pair_params = [
     # ~full coverage
-    ('src_file_45cm_float', 'src_file_100cm_float', (0, 0), 1.0e-3),
-    ('src_file_45cm_float', 'src_file_100cm_float', (2, 2), 1.0e-3),
-    ('src_file_45cm_float', 'src_file_100cm_float', (0, 0), 2.0e-4),
-    ('src_file_45cm_float', 'src_file_100cm_float', (1, 1), 2.0e-4),
-    ('src_file_100cm_float', 'src_file_45cm_float', (0, 0), 1.0e-3),
-    ('src_file_100cm_float', 'src_file_45cm_float', (2, 2), 1.0e-3),
-    ('src_file_100cm_float', 'src_file_45cm_float', (0, 0), 2.0e-4),
-    ('src_file_100cm_float', 'src_file_45cm_float', (1, 1), 2.0e-4),
+    ('file_45cm_float', 'file_100cm_float', (0, 0), 1.0e-3),
+    ('file_45cm_float', 'file_100cm_float', (2, 2), 1.0e-3),
+    ('file_45cm_float', 'file_100cm_float', (0, 0), 2.0e-4),
+    ('file_45cm_float', 'file_100cm_float', (1, 1), 2.0e-4),
+    ('file_100cm_float', 'file_45cm_float', (0, 0), 1.0e-3),
+    ('file_100cm_float', 'file_45cm_float', (2, 2), 1.0e-3),
+    ('file_100cm_float', 'file_45cm_float', (0, 0), 2.0e-4),
+    ('file_100cm_float', 'file_45cm_float', (1, 1), 2.0e-4),
     # different CRSs
-    ('src_file_45cm_float', 'src_file_wgs84_100cm_float', (2, 2), 1.0e-3),
-    ('src_file_45cm_float', 'src_file_wgs84_100cm_float', (0, 0), 2.0e-4),
-    ('src_file_wgs84_100cm_float', 'src_file_45cm_float', (2, 2), 1.0e-3),
-    ('src_file_wgs84_100cm_float', 'src_file_45cm_float', (0, 0), 2.0e-4),
+    ('file_45cm_float', 'file_wgs84_100cm_float', (2, 2), 1.0e-3),
+    ('file_45cm_float', 'file_wgs84_100cm_float', (0, 0), 2.0e-4),
+    ('file_wgs84_100cm_float', 'file_45cm_float', (2, 2), 1.0e-3),
+    ('file_wgs84_100cm_float', 'file_45cm_float', (0, 0), 2.0e-4),
     # partial coverage
-    ('src_file_45cm_float', 'src_file_partial_100cm_float', (2, 2), 1.0e-3),
-    ('src_file_45cm_float', 'src_file_partial_100cm_float', (0, 0), 2.0e-4),
-    ('src_file_partial_100cm_float', 'src_file_45cm_float', (2, 2), 1.0e-3),
-    ('src_file_partial_100cm_float', 'src_file_45cm_float', (0, 0), 2.0e-4),
+    ('file_45cm_float', 'file_partial_100cm_float', (2, 2), 1.0e-3),
+    ('file_45cm_float', 'file_partial_100cm_float', (0, 0), 2.0e-4),
+    ('file_partial_100cm_float', 'file_45cm_float', (2, 2), 1.0e-3),
+    ('file_partial_100cm_float', 'file_45cm_float', (0, 0), 2.0e-4),
 ]
 
 

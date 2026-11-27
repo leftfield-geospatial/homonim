@@ -61,17 +61,16 @@ def test_api(file_rgb_50cm_float: Path, file_rgb_100cm_float: Path):
     ],
 )
 def test_api__resampling(
-    src_file_50cm_float: Path,
-    ref_file_100cm_float: Path,
+    file_50cm_float: Path,
+    file_100cm_float: Path,
     proc_crs: ProcCrs,
     config: dict,
-    request: FixtureRequest,
 ):
     """Test different resampling types give similar but not identical comparison
     results.
     """
     with RasterCompare(
-        src_file_50cm_float, ref_file_100cm_float, proc_crs=proc_crs
+        file_50cm_float, file_100cm_float, proc_crs=proc_crs
     ) as raster_compare:
         # default resampling results
         stats_dict_def = raster_compare.process()
@@ -87,10 +86,7 @@ def test_api__resampling(
 
 @pytest.mark.parametrize(
     'src_file, ref_file',
-    [
-        ('src_file_45cm_float', 'ref_file_100cm_float'),
-        ('src_file_100cm_float', 'ref_file_45cm_float'),
-    ],
+    [('file_45cm_float', 'file_100cm_float'), ('file_100cm_float', 'file_45cm_float')],
 )
 def test_api__max_block_mem(src_file: str, ref_file: str, request: FixtureRequest):
     """Test different max_block_mem values give similar but not identical comparison
@@ -112,15 +108,15 @@ def test_api__max_block_mem(src_file: str, ref_file: str, request: FixtureReques
         )
 
 
-def test_api__proc_crs(src_file_50cm_float: Path, ref_file_100cm_float: Path):
+def test_api__proc_crs(file_50cm_float: Path, file_100cm_float: Path):
     """Test the proc_crs parameter affects comparison results."""
     with RasterCompare(
-        src_file_50cm_float, ref_file_100cm_float, proc_crs=ProcCrs.ref
+        file_50cm_float, file_100cm_float, proc_crs=ProcCrs.ref
     ) as compare:
         stats_dict_ref = compare.process()
 
     with RasterCompare(
-        src_file_50cm_float, ref_file_100cm_float, proc_crs=ProcCrs.src
+        file_50cm_float, file_100cm_float, proc_crs=ProcCrs.src
     ) as compare:
         stats_dict_src = compare.process()
 
@@ -225,16 +221,16 @@ def test_cli__mult_inputs(
 def test_cli__resampling(
     tmp_path: Path,
     runner: CliRunner,
-    src_file_50cm_float: Path,
-    ref_file_100cm_float: Path,
+    file_50cm_float: Path,
+    file_100cm_float: Path,
     proc_crs: ProcCrs,
     config: dict,
 ):
     """Test different resampling types give similar but not identical comparison
     results.
     """
-    ref_file = ref_file_100cm_float
-    src_file = src_file_50cm_float
+    ref_file = file_100cm_float
+    src_file = file_50cm_float
     out_file = tmp_path.joinpath('compare.json')
     # default resampling
     cli_str_def = (
@@ -260,16 +256,13 @@ def test_cli__resampling(
 
 
 def test_cli__max_block_mem(
-    tmp_path: Path,
-    runner: CliRunner,
-    src_file_45cm_float: Path,
-    ref_file_100cm_float: Path,
+    tmp_path: Path, runner: CliRunner, file_45cm_float: Path, file_100cm_float: Path
 ):
     """Test different --max-block-mem values give similar but not identical comparison
     results.
     """
-    ref_file = ref_file_100cm_float
-    src_file = src_file_45cm_float
+    ref_file = file_100cm_float
+    src_file = file_45cm_float
     out_file = tmp_path.joinpath('compare.json')
 
     stats_list = []
@@ -293,14 +286,11 @@ def test_cli__max_block_mem(
 
 
 def test_cli__proc_crs(
-    tmp_path: Path,
-    runner: CliRunner,
-    src_file_50cm_float: Path,
-    ref_file_100cm_float: Path,
+    tmp_path: Path, runner: CliRunner, file_50cm_float: Path, file_100cm_float: Path
 ):
     """Test the --proc-crs option affects comparison results."""
-    ref_file = ref_file_100cm_float
-    src_file = src_file_50cm_float
+    ref_file = file_100cm_float
+    src_file = file_50cm_float
     out_file = tmp_path.joinpath('compare.json')
 
     stats_list = []

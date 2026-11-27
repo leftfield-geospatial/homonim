@@ -259,7 +259,7 @@ def file_masked(tmp_path: Path, array_byte, transform_100cm) -> Path:
 
 
 @pytest.fixture
-def src_file_100cm_float(tmp_path: Path, array_100cm_float, transform_100cm) -> Path:
+def file_100cm_float(tmp_path: Path, array_100cm_float, transform_100cm) -> Path:
     """Single band float32 GeoTIFF with 100cm resolution."""
     file = tmp_path.joinpath('float_100cm_src.tif')
     profile = create_profile(array_100cm_float, transform_100cm)
@@ -269,23 +269,7 @@ def src_file_100cm_float(tmp_path: Path, array_100cm_float, transform_100cm) -> 
 
 
 @pytest.fixture
-def ref_file_100cm_float(tmp_path: Path, array_100cm_float, transform_100cm) -> Path:
-    """Single band float32 GeoTIFF with 100cm resolution, the same as
-    src_file_100cm_float, but padded with an extra nodata pixel.
-    """
-    file = tmp_path.joinpath('float_100cm_ref.tif')
-    nodata = get_nodata(array_100cm_float.dtype)
-    array = np.pad(array_100cm_float, 1, 'constant', constant_values=nodata)
-    transform = transform_100cm * Affine.translation(-1, -1)
-
-    profile = create_profile(array, transform)
-    with rio.open(file, 'w', **profile) as ds:
-        ds.write(array, indexes=1)
-    return file
-
-
-@pytest.fixture
-def src_file_50cm_float(tmp_path: Path, array_50cm_float, transform_50cm) -> Path:
+def file_50cm_float(tmp_path: Path, array_50cm_float, transform_50cm) -> Path:
     """Single band float32 GeoTIFF with 50cm resolution."""
     file = tmp_path.joinpath('float_50cm_src.tif')
     profile = create_profile(array_50cm_float, transform_50cm)
@@ -295,44 +279,12 @@ def src_file_50cm_float(tmp_path: Path, array_50cm_float, transform_50cm) -> Pat
 
 
 @pytest.fixture
-def ref_file_50cm_float(tmp_path: Path, array_50cm_float, transform_50cm) -> Path:
-    """Single band float32 GeoTIFF with 50cm resolution, the same as
-    src_file_50cm_float, but padded with an extra nodata pixel.
-    """
-    file = tmp_path.joinpath('float_50cm_ref.tif')
-    nodata = get_nodata(array_50cm_float.dtype)
-    array = np.pad(array_50cm_float, 1, 'constant', constant_values=nodata)
-    transform = transform_50cm * Affine.translation(-1, -1)
-
-    profile = create_profile(array, transform)
-    with rio.open(file, 'w', **profile) as ds:
-        ds.write(array, indexes=1)
-    return file
-
-
-@pytest.fixture
-def src_file_45cm_float(tmp_path: Path, array_45cm_float, transform_45cm) -> Path:
+def file_45cm_float(tmp_path: Path, array_45cm_float, transform_45cm) -> Path:
     """Single band float32 GeoTIFF with 45cm resolution."""
     file = tmp_path.joinpath('float_45cm_src.tif')
     profile = create_profile(array_45cm_float, transform_45cm)
     with rio.open(file, 'w', **profile) as ds:
         ds.write(array_45cm_float, indexes=1)
-    return file
-
-
-@pytest.fixture
-def ref_file_45cm_float(tmp_path: Path, array_45cm_float, transform_45cm) -> Path:
-    """Single band float32 GeoTIFF with 45cm resolution, the same as
-    src_file_45cm_float, but padded with an extra nodata pixel.
-    """
-    file = tmp_path.joinpath('float_45cm_ref.tif')
-    nodata = get_nodata(array_45cm_float.dtype)
-    array = np.pad(array_45cm_float, 1, 'constant', constant_values=nodata)
-    transform = transform_45cm * Affine.translation(-1, -1)
-
-    profile = create_profile(array, transform)
-    with rio.open(file, 'w', **profile) as ds:
-        ds.write(array, indexes=1)
     return file
 
 
@@ -367,9 +319,7 @@ def file_rgb_50cm_float(tmp_path: Path, array_50cm_float, transform_50cm) -> Pat
 
 
 @pytest.fixture
-def src_file_sup_100cm_float(
-    tmp_path: Path, array_100cm_float, transform_100cm
-) -> Path:
+def file_sup_100cm_float(tmp_path: Path, array_100cm_float, transform_100cm) -> Path:
     """Single band float32 GeoTIFF with 100cm resolution and a South-up orientation."""
     file = tmp_path.joinpath('float_100cm_sup_src.tif')
     transform = (
@@ -384,9 +334,7 @@ def src_file_sup_100cm_float(
 
 
 @pytest.fixture
-def src_file_wgs84_100cm_float(
-    tmp_path: Path, array_100cm_float, transform_100cm
-) -> Path:
+def file_wgs84_100cm_float(tmp_path: Path, array_100cm_float, transform_100cm) -> Path:
     """Single band float32 GeoTIFF with 100cm resolution in WGS84."""
     file = tmp_path.joinpath('float_100cm_wgs84_src.tif')
     nodata = get_nodata(array_100cm_float.dtype)
@@ -409,40 +357,11 @@ def src_file_wgs84_100cm_float(
 
 
 @pytest.fixture
-def ref_file_wgs84_100cm_float(
-    tmp_path: Path, array_100cm_float, transform_100cm
-) -> Path:
-    """Single band float32 GeoTIFF with 100cm resolution, the same as
-    src_file_wgs84_100cm_float, but padded with an extra nodata pixel.
-    """
-    file = tmp_path.joinpath('float_100cm_wgs84_ref.tif')
-    nodata = get_nodata(array_100cm_float.dtype)
-    array = np.full_like(array_100cm_float, nodata)
-    crs = CRS.from_epsg('4326')
-    _, transform = reproject(
-        array_100cm_float,
-        destination=array,
-        src_crs=_webmerc_crs,
-        dst_crs=crs,
-        src_transform=transform_100cm,
-        src_nodata=nodata,
-        resampling=Resampling.bilinear,
-    )
-    array = np.pad(array, 1, 'constant', constant_values=nodata)
-    transform *= Affine.translation(-1, -1)
-
-    profile = create_profile(array, transform, crs=crs)
-    with rio.open(file, 'w', **profile) as ds:
-        ds.write(array, indexes=1)
-    return file
-
-
-@pytest.fixture
-def src_file_partial_100cm_float(
+def file_partial_100cm_float(
     tmp_path: Path, array_100cm_float, transform_100cm
 ) -> Path:
     """Single band float32 GeoTIFF with 100cm resolution with extents covering a quarter
-    of src_file_100cm_float.
+    of file_100cm_float.
     """
     file = tmp_path.joinpath('float_100cm_partial_src.tif')
     mid = [int(s / 2) for s in array_100cm_float.shape]

@@ -33,7 +33,7 @@ from homonim.matched_pair import MatchedPairReader
         ('file_rgba', (1, 2, 3), [1, 2, 3], ['1', '2', '3'], [0.650, 0.560, 0.480]),
         ('file_rgba', (1, 2, 3), [1, 2, 3], ['1', '2', '3'], [0.650, 0.560, 0.480]),
         ('file_masked', None, [1], ['1'], [float('nan')]),
-        ('src_file_100cm_float', [1], [1], ['1'], [float('nan')]),
+        ('file_100cm_float', [1], [1], ['1'], [float('nan')]),
         ('s2_ref_file', None, [1, 2, 3], ['B4', 'B3', 'B2'], [0.6645, 0.56, 0.4966]),
         ('s2_ref_file', (3, 2, 1), [3, 2, 1], ['B2', 'B3', 'B4'], [0.4966, 0.56, 0.6645]),
         ('landsat_ref_file', None, [*range(1, 8), 9], [f'SR_B{i}' for i in range(1, 8)] + ['ST_B10'], [0.443, 0.482, 0.562, 0.655, 0.865, 1.609, 2.201, 10.895]),
@@ -79,9 +79,9 @@ def test_get_band_info_invalid_band_error(file_rgba):
 @pytest.mark.parametrize(
     ['src_file', 'ref_file', 'src_bands', 'ref_bands', 'exp_src_bands', 'exp_ref_bands', 'force'],
     [
-        ('src_file_100cm_float', 'ref_file_100cm_float', None, None, [1], [1], False),
-        ('src_file_100cm_float', 'ref_file_100cm_float', (1,), (1,), [1], [1], False),
-        ('src_file_100cm_float', 'file_rgba', None, [1], [1], [1], False),
+        ('file_100cm_float', 'file_100cm_float', None, None, [1], [1], False),
+        ('file_100cm_float', 'file_100cm_float', (1,), (1,), [1], [1], False),
+        ('file_100cm_float', 'file_rgba', None, [1], [1], [1], False),
         ('file_rgba', 'file_rgba', None, None, [1, 2, 3], [1, 2, 3], False),
         ('file_rgba', 'file_rgba', [3, 2], None, [3, 2], [3, 2], False),
         ('file_rgba', 'file_rgba', [3, 2], [3, 1, 2], [3, 2], [3, 2], False),
@@ -148,7 +148,7 @@ def test_match_wavelength_dist_error(s2_ref_file, landsat_ref_file):
 @pytest.mark.parametrize(
     ['src_file', 'ref_file', 'src_bands', 'ref_bands'],
     [
-        ('src_file_100cm_float', 'file_rgba', None, None),
+        ('file_100cm_float', 'file_rgba', None, None),
         ('landsat_src_file', 'landsat_ref_file', [7, 8, 9], None),
     ],
 )

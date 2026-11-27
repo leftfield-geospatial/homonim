@@ -59,13 +59,9 @@ class FuseDefaults:
 
 
 @pytest.fixture
-def fuse_defaults(
-    tmp_path: Path, src_file_100cm_float: Path, ref_file_100cm_float: Path
-) -> FuseDefaults:
+def fuse_defaults(tmp_path: Path, file_100cm_float: Path) -> FuseDefaults:
     """FuseDefaults using single band source and reference files."""
-    return FuseDefaults(
-        src_file_100cm_float, ref_file_100cm_float, tmp_path, ProcCrs.ref
-    )
+    return FuseDefaults(file_100cm_float, file_100cm_float, tmp_path, ProcCrs.ref)
 
 
 @pytest.fixture
@@ -197,16 +193,12 @@ def test_compare_file_exists_error(runner: CliRunner, fuse_defaults: FuseDefault
 
 @pytest.mark.parametrize('proc_crs', ProcCrs)
 def test_proc_crs(
-    runner: CliRunner,
-    tmp_path: Path,
-    src_file_100cm_float: Path,
-    ref_file_100cm_float: Path,
-    proc_crs: ProcCrs,
+    runner: CliRunner, tmp_path: Path, file_100cm_float: Path, proc_crs: ProcCrs
 ):
     """Test --proc-crs generates a corrected image with the correct metadata."""
     res_proc_crs = ProcCrs.ref if proc_crs is ProcCrs.auto else proc_crs
     fuse_defaults = FuseDefaults(
-        src_file_100cm_float, ref_file_100cm_float, tmp_path, res_proc_crs
+        file_100cm_float, file_100cm_float, tmp_path, res_proc_crs
     )
     cli_str = fuse_defaults.cli_str + f' -pc {proc_crs}'
     result = runner.invoke(cli, cli_str.split())
@@ -469,7 +461,6 @@ def test_creation_options(runner: CliRunner, fuse_defaults: FuseDefaults):
 )
 def test_src_ref_bands(
     runner: CliRunner,
-    tmp_path: Path,
     src_bands: tuple[int, ...],
     ref_bands: tuple[int, ...] | None,
     force: bool,
@@ -513,7 +504,6 @@ def test_src_ref_bands(
 )
 def test_src_ref_cmp_bands(
     runner: CliRunner,
-    tmp_path: Path,
     src_bands: tuple[int, ...] | None,
     ref_bands: tuple[int, ...] | None,
     cmp_bands: tuple[int, ...] | None,

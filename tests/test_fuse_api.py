@@ -32,9 +32,9 @@ from homonim.raster_array import RasterArray
 from homonim.stats import _validate_param_image
 
 
-def test_init(src_file_50cm_float: Path, ref_file_100cm_float: Path):
+def test_init(file_50cm_float: Path, file_100cm_float: Path):
     """Test RasterFuse initialisation and context entry / exit."""
-    raster_fuse = RasterFuse(src_file_50cm_float, ref_file_100cm_float)
+    raster_fuse = RasterFuse(file_50cm_float, file_100cm_float)
     with raster_fuse:
         assert raster_fuse.proc_crs is ProcCrs.ref
         assert not raster_fuse.closed
@@ -42,9 +42,7 @@ def test_init(src_file_50cm_float: Path, ref_file_100cm_float: Path):
 
 
 @pytest.mark.parametrize('overwrite', [False, True])
-def test_overwrite(
-    tmp_path: Path, src_file_50cm_float, ref_file_100cm_float, overwrite: bool
-):
+def test_overwrite(tmp_path: Path, file_50cm_float, file_100cm_float, overwrite: bool):
     """Test the overwrite parameter."""
     corr_file = tmp_path.joinpath('corrected.tif')
     param_file = tmp_path.joinpath('parameter.tif')
@@ -55,7 +53,7 @@ def test_overwrite(
     # test overwriting the corrected image
     corr_file.touch()
     with RasterFuse(
-        src_filename=src_file_50cm_float, ref_filename=ref_file_100cm_float
+        src_filename=file_50cm_float, ref_filename=file_100cm_float
     ) as raster_fuse:
         if not overwrite:
             with pytest.raises(FileExistsError):
@@ -67,7 +65,7 @@ def test_overwrite(
     corr_file.unlink()
     param_file.touch()
     with RasterFuse(
-        src_filename=src_file_50cm_float, ref_filename=ref_file_100cm_float
+        src_filename=file_50cm_float, ref_filename=file_100cm_float
     ) as raster_fuse:
         if not overwrite:
             with pytest.raises(FileExistsError):
@@ -81,18 +79,18 @@ def test_overwrite(
     'src_file, ref_file, model, kernel_shape, max_block_mem',
     [
         # ~full coverage
-        ('src_file_45cm_float', 'src_file_100cm_float', Model.gain, (1, 1), 2.e-4),
-        ('src_file_45cm_float', 'src_file_100cm_float', Model.gain_blk_offset, (1, 1), 1.e-3),
-        ('src_file_45cm_float', 'src_file_100cm_float', Model.gain_offset, (5, 5), 1.e-3),
-        ('src_file_100cm_float', 'src_file_45cm_float', Model.gain, (1, 1), 2.e-4),
-        ('src_file_100cm_float', 'src_file_45cm_float', Model.gain_blk_offset, (1, 1), 1.e-3),
-        ('src_file_100cm_float', 'src_file_45cm_float', Model.gain_offset, (5, 5), 1.e-3),
+        ('file_45cm_float', 'file_100cm_float', Model.gain, (1, 1), 2.e-4),
+        ('file_45cm_float', 'file_100cm_float', Model.gain_blk_offset, (1, 1), 1.e-3),
+        ('file_45cm_float', 'file_100cm_float', Model.gain_offset, (5, 5), 1.e-3),
+        ('file_100cm_float', 'file_45cm_float', Model.gain, (1, 1), 2.e-4),
+        ('file_100cm_float', 'file_45cm_float', Model.gain_blk_offset, (1, 1), 1.e-3),
+        ('file_100cm_float', 'file_45cm_float', Model.gain_offset, (5, 5), 1.e-3),
         # different CRSs
-        ('src_file_45cm_float', 'src_file_wgs84_100cm_float', Model.gain_blk_offset, (1, 1), 1.e-3),
-        ('src_file_wgs84_100cm_float', 'src_file_45cm_float', Model.gain_blk_offset, (1, 1), 1.e-3),
+        ('file_45cm_float', 'file_wgs84_100cm_float', Model.gain_blk_offset, (1, 1), 1.e-3),
+        ('file_wgs84_100cm_float', 'file_45cm_float', Model.gain_blk_offset, (1, 1), 1.e-3),
         # partial coverage
-        ('src_file_45cm_float', 'src_file_partial_100cm_float', Model.gain_blk_offset, (1, 1), 2.e-4),
-        ('src_file_partial_100cm_float', 'src_file_45cm_float',  Model.gain_blk_offset, (1, 1), 2.e-4),
+        ('file_45cm_float', 'file_partial_100cm_float', Model.gain_blk_offset, (1, 1), 2.e-4),
+        ('file_partial_100cm_float', 'file_45cm_float',  Model.gain_blk_offset, (1, 1), 2.e-4),
     ]
 )  # fmt: skip
 def test_corr_content(
@@ -144,13 +142,11 @@ def test_corr_content(
 
 
 @pytest.mark.parametrize('driver', Driver)
-def test_corr_profile_defaults(
-    tmp_path: Path, src_file_100cm_float: Path, driver: Driver
-):
+def test_corr_profile_defaults(tmp_path: Path, file_100cm_float: Path, driver: Driver):
     """Test the corrected image format with default parameter values for different
     drivers.
     """
-    raster_fuse = RasterFuse(src_file_100cm_float, src_file_100cm_float)
+    raster_fuse = RasterFuse(file_100cm_float, file_100cm_float)
     corr_file = tmp_path.joinpath('corrected.tif')
     with raster_fuse:
         raster_fuse.process(corr_file, driver=driver)
@@ -165,7 +161,7 @@ def test_corr_profile_defaults(
         'interleave',
     ]
     with (
-        rio.open(src_file_100cm_float, 'r') as src_ds,
+        rio.open(file_100cm_float, 'r') as src_ds,
         rio.open(corr_file, 'r') as corr_ds,
     ):
         assert corr_ds.driver.lower() == 'gtiff'
@@ -198,7 +194,7 @@ def test_corr_profile_defaults(
 )
 def test_corr_profile(
     tmp_path: Path,
-    src_file_100cm_float: Path,
+    file_100cm_float: Path,
     driver: Driver,
     dtype: str,
     nodata: float | None,
@@ -206,7 +202,7 @@ def test_corr_profile(
     """Test the corrected image format with different driver, dtype and nodata
     parameters.
     """
-    raster_fuse = RasterFuse(src_file_100cm_float, src_file_100cm_float)
+    raster_fuse = RasterFuse(file_100cm_float, file_100cm_float)
     corr_file = tmp_path.joinpath('corrected.tif')
     with raster_fuse:
         raster_fuse.process(corr_file, driver=driver, dtype=dtype, nodata=nodata)
@@ -253,11 +249,11 @@ def test_corr_creation_options(tmp_path: Path, file_rgb_100cm_float: Path):
             assert corr_ds.profile[k] == v
 
 
-def test_param_profile(tmp_path: Path, src_file_100cm_float: Path):
+def test_param_profile(tmp_path: Path, file_100cm_float: Path):
     """Test the parameter image format."""
     corr_file = tmp_path.joinpath('corrected.tif')
     param_file = tmp_path.joinpath('parameter.tif')
-    raster_fuse = RasterFuse(src_file_100cm_float, src_file_100cm_float)
+    raster_fuse = RasterFuse(file_100cm_float, file_100cm_float)
     with raster_fuse:
         raster_fuse.process(corr_file, param_filename=param_file)
     assert param_file.exists()
@@ -271,7 +267,7 @@ def test_param_profile(tmp_path: Path, src_file_100cm_float: Path):
         'interleave',
     ]
     with (
-        rio.open(src_file_100cm_float, 'r') as src_ds,
+        rio.open(file_100cm_float, 'r') as src_ds,
         rio.open(param_file, 'r') as param_ds,
     ):
         assert param_ds.driver.lower() == 'gtiff'
@@ -287,7 +283,7 @@ def test_param_profile(tmp_path: Path, src_file_100cm_float: Path):
 
 
 @pytest.mark.parametrize(
-    'model, proc_crs', itertools.product(Model, [ProcCrs.ref, ProcCrs.src])
+    'model, proc_crs', list(itertools.product(Model, [ProcCrs.ref, ProcCrs.src]))
 )
 def test_param_content(
     tmp_path: Path,
@@ -329,12 +325,12 @@ def test_param_content(
 @pytest.mark.parametrize(
     'src_file, ref_file, kernel_shape, mask_partial',
     [
-        ('src_file_45cm_float', 'ref_file_100cm_float', (1, 1), False),
-        ('src_file_45cm_float', 'ref_file_100cm_float', (1, 1), True),
-        ('src_file_45cm_float', 'ref_file_100cm_float', (3, 3), True),
-        ('src_file_100cm_float', 'ref_file_45cm_float', (1, 1), False),
-        ('src_file_100cm_float', 'ref_file_45cm_float', (1, 1), True),
-        ('src_file_100cm_float', 'ref_file_45cm_float', (3, 3), True),
+        ('file_45cm_float', 'file_100cm_float', (1, 1), False),
+        ('file_45cm_float', 'file_100cm_float', (1, 1), True),
+        ('file_45cm_float', 'file_100cm_float', (3, 3), True),
+        ('file_100cm_float', 'file_45cm_float', (1, 1), False),
+        ('file_100cm_float', 'file_45cm_float', (1, 1), True),
+        ('file_100cm_float', 'file_45cm_float', (3, 3), True),
     ],
 )
 def test_mask_partial(
@@ -376,12 +372,12 @@ def test_mask_partial(
 
 
 def test_build_overviews(
-    tmp_path: Path, ref_file_100cm_float, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, file_100cm_float, monkeypatch: pytest.MonkeyPatch
 ):
     """Test that overviews are built for corrected and parameter files."""
     corr_file = tmp_path.joinpath('corrected.tif')
     param_file = tmp_path.joinpath('parameter.tif')
-    raster_fuse = RasterFuse(ref_file_100cm_float, ref_file_100cm_float)
+    raster_fuse = RasterFuse(file_100cm_float, file_100cm_float)
 
     # patch RasterFuse._build_overviews() to force min_level_pixels==1, otherwise
     # overviews won't be built for the small test raster
@@ -409,10 +405,10 @@ def test_build_overviews(
             assert len(param_ds.overviews(band_i)) > 0
 
 
-def test_ctx_closed_error(tmp_path: Path, ref_file_50cm_float):
+def test_ctx_closed_error(tmp_path: Path, file_50cm_float):
     """Test that using a closed context raises an error."""
     corr_file = tmp_path.joinpath('corrected.tif')
-    raster_fuse = RasterFuse(ref_file_50cm_float, ref_file_50cm_float)
+    raster_fuse = RasterFuse(file_50cm_float, file_50cm_float)
     raster_fuse.close()
     with pytest.raises(RuntimeError, match='closed'):
         raster_fuse.process(corr_file)
@@ -421,10 +417,10 @@ def test_ctx_closed_error(tmp_path: Path, ref_file_50cm_float):
 @pytest.mark.parametrize(
     'src_file, ref_file, proc_crs, exp_proc_crs',
     [
-        ('src_file_50cm_float', 'ref_file_100cm_float', ProcCrs.auto, ProcCrs.ref),
-        ('src_file_50cm_float', 'ref_file_100cm_float', ProcCrs.src, ProcCrs.src),
-        ('src_file_100cm_float', 'ref_file_50cm_float', ProcCrs.auto, ProcCrs.src),
-        ('src_file_100cm_float', 'ref_file_50cm_float', ProcCrs.ref, ProcCrs.ref),
+        ('file_50cm_float', 'file_100cm_float', ProcCrs.auto, ProcCrs.ref),
+        ('file_50cm_float', 'file_100cm_float', ProcCrs.src, ProcCrs.src),
+        ('file_100cm_float', 'file_50cm_float', ProcCrs.auto, ProcCrs.src),
+        ('file_100cm_float', 'file_50cm_float', ProcCrs.ref, ProcCrs.ref),
     ],
 )
 def test_proc_crs(
@@ -448,12 +444,10 @@ def test_proc_crs(
     assert corr_filename.exists()
 
 
-def test_corr_tags(tmp_path: Path, ref_file_100cm_float):
+def test_corr_tags(tmp_path: Path, file_100cm_float):
     """Test the corrected image tags."""
     proc_crs = ProcCrs.ref
-    raster_fuse = RasterFuse(
-        ref_file_100cm_float, ref_file_100cm_float, proc_crs=proc_crs
-    )
+    raster_fuse = RasterFuse(file_100cm_float, file_100cm_float, proc_crs=proc_crs)
     corr_file = tmp_path.joinpath('corrected.tif')
     param_file = tmp_path.joinpath('parameter.tif')
 
@@ -475,8 +469,8 @@ def test_corr_tags(tmp_path: Path, ref_file_100cm_float):
             'FUSE_MAX_BLOCK_MEM',
             *{f'FUSE_{k.upper()}' for k in KernelModel._default_config.keys()},
         } <= set(tags)
-        assert tags['FUSE_SRC_FILE'] == ref_file_100cm_float.name
-        assert tags['FUSE_REF_FILE'] == ref_file_100cm_float.name
+        assert tags['FUSE_SRC_FILE'] == file_100cm_float.name
+        assert tags['FUSE_REF_FILE'] == file_100cm_float.name
         assert tags['FUSE_PROC_CRS'] == proc_crs
 
         for key, val in KernelModel._default_config.items():
@@ -487,20 +481,18 @@ def test_corr_tags(tmp_path: Path, ref_file_100cm_float):
         )
 
 
-# ruff: ignore[E501]
 @pytest.mark.parametrize(
-    'src_file, ref_file, src_bands, ref_bands, force, exp_bands',
+    'im_file, src_bands, ref_bands, force, exp_bands',
     [
-        ('file_rgb_50cm_float', 'file_rgb_100cm_float', None, None, False, (1, 2, 3)),
-        ('file_rgb_50cm_float', 'file_rgb_100cm_float', (3, 2, 1), None, False, (3, 2, 1)),
-        ('file_rgb_50cm_float', 'file_rgb_100cm_float', None, (3, 2, 1), False, (1, 2, 3)),
-        ('file_rgb_50cm_float', 'file_rgb_100cm_float', (2, 1), (3, 1, 2), False, (2, 1)),
-        ('file_rgb_50cm_float', 'file_rgb_100cm_float', (2, 1), (3, 2, 1), True, (3, 2))
-    ]
-)  # fmt: skip
+        ('file_rgb_100cm_float', None, None, False, (1, 2, 3)),
+        ('file_rgb_100cm_float', (3, 2, 1), None, False, (3, 2, 1)),
+        ('file_rgb_100cm_float', None, (3, 2, 1), False, (1, 2, 3)),
+        ('file_rgb_100cm_float', (2, 1), (3, 1, 2), False, (2, 1)),
+        ('file_rgb_100cm_float', (2, 1), (3, 2, 1), True, (3, 2)),
+    ],
+)
 def test_src_ref_bands(
-    src_file: str,
-    ref_file: str,
+    im_file: str,
     src_bands: tuple[int, ...] | None,
     ref_bands: tuple[int, ...] | None,
     force: bool,
@@ -511,8 +503,8 @@ def test_src_ref_bands(
     """Test the corrected image content is as expected with the src_bands and
     ref_bands parameters.
     """
-    src_file: Path = request.getfixturevalue(src_file)
-    ref_file: Path = request.getfixturevalue(ref_file)
+    src_file: Path = request.getfixturevalue(im_file)
+    ref_file = src_file
     corr_file = tmp_path.joinpath('corrected.tif')
 
     with RasterFuse(
