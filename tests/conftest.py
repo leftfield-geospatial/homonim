@@ -135,14 +135,15 @@ def transform_45cm(transform_100cm) -> dict:
     resolution.
     """
     # NOTE: shifting by half a pixel which can result in *out_block rounding issues
-    return transform_100cm * Affine.scale(0.45) * Affine.translation(-0.4, -0.4)
+    return transform_100cm * Affine.translation(0.6, 0.6) * Affine.scale(0.45)
 
 
 @pytest.fixture
 def array_45cm_float(array_100cm_float, transform_100cm, transform_45cm) -> np.ndarray:
     """array_100cm_float 1/.45x upsampled."""
     scale = 0.45  # resolution scaling
-    shape = [round(s / scale) + 1 for s in array_100cm_float.shape]
+    # choose shape so that array boundaries contain some valid pixels
+    shape = [round(s / scale) - 1 for s in array_100cm_float.shape]
     dtype = array_100cm_float.dtype
     nodata = get_nodata(dtype)
     array = np.full(shape, nodata, dtype=dtype)

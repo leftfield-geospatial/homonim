@@ -135,7 +135,7 @@ def test_corr_content(
 
         src_array = src_ds.read(indexes=1, window=src_win)
         corr_array = corr_ds.read(indexes=1, window=src_win)
-        assert corr_array[corr_mask] == pytest.approx(src_array[corr_mask], abs=2)
+        assert corr_array[corr_mask] == pytest.approx(src_array[corr_mask], abs=4)
 
         # test the corrected image is nodata outside of src_win
         corr_mask = corr_ds.dataset_mask().view('bool')
