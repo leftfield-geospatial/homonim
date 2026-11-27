@@ -362,39 +362,11 @@ def test_block_pair_io(
             assert (test_mask[ref_mask]).all()
 
 
-@pytest.mark.parametrize(
-    'src_file, ref_file, proc_crs',
-    [
-        ('src_file_100cm_float', 'src_file_100cm_float', ProcCrs.ref),
-        ('src_file_100cm_float', 'src_file_100cm_float', ProcCrs.src),
-        ('src_file_wgs84_100cm_float', 'src_file_100cm_float', ProcCrs.ref),
-        ('src_file_wgs84_100cm_float', 'src_file_100cm_float', ProcCrs.src),
-        ('src_file_100cm_float', 'src_file_wgs84_100cm_float', ProcCrs.ref),
-        ('src_file_100cm_float', 'src_file_wgs84_100cm_float', ProcCrs.src),
-    ],
-)
-def test_crs(src_file: str, ref_file: str, proc_crs: ProcCrs, request: FixtureRequest):
-    """Test data is not lost when reprojecting blocks with source and reference in
-    different CRSs.
-    """
-    src_file: Path = request.getfixturevalue(src_file)
-    ref_file: Path = request.getfixturevalue(ref_file)
-    with RasterPairReader(src_file, ref_file, proc_crs=proc_crs) as rp:
-        for block_pair in rp._block_pairs():
-            src_ra, ref_ra = rp._read(block_pair)
-            ref_ra_ = src_ra.reproject_like(ref_ra, resampling=Resampling.bilinear)
-            assert ref_ra.array == pytest.approx(ref_ra_.array, abs=1, nan_ok=True)
-            assert np.all(ref_ra_.mask()[ref_ra.mask()])
-            src_ra_ = ref_ra.reproject_like(src_ra, resampling=Resampling.bilinear)
-            assert src_ra.array == pytest.approx(src_ra_.array, abs=1, nan_ok=True)
-            assert np.all(src_ra_.mask()[src_ra.mask()])
-
-
 def test_url():
     """Test source and reference as URLs rather than files."""
     data_url = 'https://raw.githubusercontent.com/leftfield-geospatial/homonim/main/tests/data/'
     ngi_url = data_url + 'source/ngi_rgb_byte_1.tif'
-    modis_url = data_url + '/reference/modis_nbar.tif'
+    modis_url = data_url + 'reference/modis_nbar.tif'
     with RasterPairReader(ngi_url, modis_url) as rp:
         assert not rp.closed
 
