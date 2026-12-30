@@ -284,6 +284,7 @@ class RasterCompare(MatchedPairReader):
             """Thread-safe function to find the source / reference etc. sums for a
             block.
             """
+            # TODO: use the numerically stable method from orthority's PanSharpen?
             # read src and ref blocks
             src_ra, ref_ra = self._read(block_pair)
 
@@ -321,8 +322,12 @@ class RasterCompare(MatchedPairReader):
             stack.enter_context(warnings.catch_warnings())
             warnings.simplefilter('ignore', category=NotGeoreferencedWarning)
 
-            # read and sum image blocks in threads
-            executor = stack.enter_context(ThreadPoolExecutor(max_workers=threads))
+            # read and sum image blocks in a thread pool (with each pool thread's BLAS /
+            # OpenMP pools limited to 1 thread)
+            limiter = stack.enter_context(utils.limit_blas_omp_threads(limits=1))
+            executor = stack.enter_context(
+                ThreadPoolExecutor(max_workers=threads, initializer=limiter.initialiser)
+            )
             futures_dict = {
                 executor.submit(get_block_sums, bp): bp
                 for bp in self._block_pairs(max_block_mem=max_block_mem)

@@ -491,7 +491,6 @@ class RasterFuse(MatchedPairReader):
         #  block mem to available memory
         corr_filename = os.fspath(corr_filename)
         param_filename = os.fspath(param_filename) if param_filename else None
-        model_type = Model(model)
 
         # convert deprecated *_config argument items to keyword arguments
         warn_msg = (
@@ -501,9 +500,7 @@ class RasterFuse(MatchedPairReader):
         )
         if model_config:
             warnings.warn(
-                warn_msg.format('model_config'),
-                category=FutureWarning,
-                stacklevel=2,
+                warn_msg.format('model_config'), category=FutureWarning, stacklevel=2
             )
             model_config = self.create_model_config(**model_config)
             r2_inpaint_thresh = model_config['r2_inpaint_thresh']
@@ -513,9 +510,7 @@ class RasterFuse(MatchedPairReader):
 
         if out_profile:
             warnings.warn(
-                warn_msg.format('out_profile'),
-                category=FutureWarning,
-                stacklevel=2,
+                warn_msg.format('out_profile'), category=FutureWarning, stacklevel=2
             )
             out_profile = self.create_out_profile(**out_profile)
             driver = out_profile['driver']
@@ -525,9 +520,7 @@ class RasterFuse(MatchedPairReader):
 
         if block_config:
             warnings.warn(
-                warn_msg.format('block_config'),
-                category=FutureWarning,
-                stacklevel=2,
+                warn_msg.format('block_config'), category=FutureWarning, stacklevel=2
             )
             block_config = self.create_block_config(**block_config)
             threads = block_config['threads']
@@ -542,8 +535,8 @@ class RasterFuse(MatchedPairReader):
             downsampling=downsampling,
             upsampling=upsampling,
         )
-        model = model_cls(
-            model_type, kernel_shape, find_r2=param_filename is not None, **model_kwargs
+        kernel_model = model_cls(
+            model, kernel_shape, find_r2=param_filename is not None, **model_kwargs
         )
 
         # tqdm progress bar format
@@ -576,7 +569,7 @@ class RasterFuse(MatchedPairReader):
                 self._src_im.colorinterp[sb - 1] for sb in self.src_bands
             ]
             tag_kwargs = dict(
-                model=model_type,
+                model=model,
                 kernel_shape=kernel_shape,
                 **model_kwargs,
                 max_block_mem=max_block_mem,
@@ -603,11 +596,16 @@ class RasterFuse(MatchedPairReader):
             # including extrapolated (rather than interpolated) pixels when upsampling
             overlap = np.ceil(np.array(kernel_shape) / 2).astype('int')
 
-            # correct blocks in a thread pool
-            executor = stack.enter_context(ThreadPoolExecutor(max_workers=threads))
+            # correct blocks in a thread pool (with each pool thread's OpenCV and BLAS /
+            # OpenMP pools limited to 1 thread)
+            stack.enter_context(utils.limit_cv_threads(1))
+            limiter = stack.enter_context(utils.limit_blas_omp_threads(limits=1))
+            executor = stack.enter_context(
+                ThreadPoolExecutor(max_workers=threads, initializer=limiter.initialiser)
+            )
             futures = [
                 executor.submit(
-                    self._process_block, block_pair, model, corr_im, param_im
+                    self._process_block, block_pair, kernel_model, corr_im, param_im
                 )
                 for block_pair in self._block_pairs(overlap, max_block_mem)
             ]
