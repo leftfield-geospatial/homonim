@@ -192,7 +192,7 @@ class RasterArray(TransformMethodsMixin, WindowMethodsMixin):
         elif nodata_changed:
             # change the dataset nodata value to the user value
             bounded_mask = utils.nan_equals(bounded_array, dataset.nodata)
-            bounded_array[..., bounded_mask] = nodata
+            bounded_array[bounded_mask] = nodata
 
         return cls(array, dataset.crs, dataset.window_transform(window), nodata=nodata)
 
@@ -516,6 +516,7 @@ class RasterArray(TransformMethodsMixin, WindowMethodsMixin):
         crs = crs or self._crs
         shape = shape or self.shape
         dtype = dtype or self.dtype
+        kwargs.setdefault('num_threads', 1)
 
         fill_value = nodata if nodata is not None else 0
         if self.count > 1:
@@ -531,7 +532,6 @@ class RasterArray(TransformMethodsMixin, WindowMethodsMixin):
             dst_crs=crs,
             dst_transform=transform,
             dst_nodata=nodata,
-            num_threads=multiprocessing.cpu_count(),
             resampling=resampling,
             **kwargs,
         )
