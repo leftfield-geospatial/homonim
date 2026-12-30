@@ -15,18 +15,23 @@
 
 import logging
 import os
+import threading
+import warnings
 from collections.abc import Callable
+from contextlib import contextmanager
 from functools import wraps
 from math import ceil, prod
 from typing import ParamSpec, TypeVar
 
+import cv2
 import numpy as np
 from rasterio.enums import ColorInterp, Resampling
 from rasterio.io import DatasetReader, DatasetWriter
 from rasterio.windows import Window
 from tabulate import DataRow, Line, TableFormat, tabulate
+from threadpoolctl import ThreadpoolController
 
-from homonim.errors import HomonimError
+from homonim.errors import HomonimError, HomonimWarning
 
 logger = logging.getLogger(__name__)
 tabulate.MIN_PADDING = 0
@@ -154,3 +159,81 @@ def get_resampling(
     from_area = abs(prod(from_res))
     to_area = abs(prod(to_res))
     return downsampling if from_area <= to_area else upsampling
+
+
+@contextmanager
+def limit_cv_threads(num_threads: int):
+    """Context manager to limit the number of OpenCV threads process-wide.  Not
+    thread-safe.
+    """
+    curr_num_threads = cv2.getNumThreads()
+
+    # warn if cv2.setNumThreads() has no effect e.g. when OpenCV is built with Apple's
+    # GCD (see https://github.com/opencv/opencv/issues/23091)
+    limit = 1 if curr_num_threads != 1 else 2
+    cv2.setNumThreads(limit)
+    if cv2.getNumThreads() != limit:
+        warnings.warn(
+            'Cannot limit OpenCV threads - unsupported on this build.',
+            category=HomonimWarning,
+            stacklevel=2,
+        )
+
+    cv2.setNumThreads(num_threads)
+    try:
+        yield
+    finally:
+        cv2.setNumThreads(curr_num_threads)
+
+
+@contextmanager
+def limit_blas_omp_threads(limits=None, user_api=None):
+    """Context manager to limit the number of BLAS and OpenMP threads using
+    threadpoolctl.
+
+    Some BLAS / OpenMP libraries use process-wide limits, others use per-thread limits.
+    This context manager sets process-wide limits, and thread limits on the current
+    thread.  It is not thread-safe.  The ``initialiser()`` method of the returned object
+    can be used to set per-thread limits in other threads.
+
+    Based on https://github.com/joblib/threadpoolctl/issues/208#issuecomment-4745983423.
+    """
+    # TODO: update when threadpoolctl releases the get_cached_controller() &
+    # ThreadpoolController.limit_in_work_thread() functionality
+
+    # force NumPy's BLAS to load its OpenMP DLL(s) so these can be found by
+    # threadpoolctl (for conda-forge NumPy on Windows)
+    a = np.ones((3, 3))
+    np.dot(a, a)
+
+    # create a ThreadpoolController, ignoring the warning about
+    # https://github.com/conda-forge/blas-feedstock/issues/170
+    with warnings.catch_warnings():
+        warnings.filterwarnings(
+            'ignore',
+            message=r'\sFound Intel OpenMP',
+            category=RuntimeWarning,
+            module='threadpoolctl',
+        )
+        ctrl = ThreadpoolController()
+
+    # threadpoolctl does not support Apple's Accelerate BLAS library (see
+    # https://github.com/joblib/threadpoolctl/issues/135)
+    if len(ctrl.info()) == 0:
+        warnings.warn(
+            'Cannot limit BLAS / OpenMP threads - no supported libraries found.',
+            category=HomonimWarning,
+            stacklevel=2,
+        )
+
+    lock = threading.Lock()
+
+    def initialiser():
+        """Thread-safe function to set per-thread limits."""
+        with lock:
+            ctrl.limit(limits=limits, user_api=user_api)
+
+    with ctrl.limit(limits=limits, user_api=user_api) as limiter:
+        limiter.initialiser = initialiser
+        yield limiter
+    pass
