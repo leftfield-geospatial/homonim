@@ -306,14 +306,20 @@ class RasterCompare(MatchedPairReader):
             ref_array = ref_ra.array[mask]
 
             # find the required sums and return
+            src_ref_array = np.concatenate(
+                [src_array[None, :], ref_array[None, :]], axis=0
+            )
+            src_ref_sum = src_ref_array.sum(axis=1)
+            src_ref_prod = src_ref_array @ src_ref_array.T
+            res_array = ref_array - src_array
             sums_dict = dict(
-                src_sum=src_array.sum(initial=0),
-                ref_sum=ref_array.sum(initial=0),
-                src2_sum=(src_array**2).sum(initial=0),
-                ref2_sum=(ref_array**2).sum(initial=0),
-                src_ref_sum=(src_array * ref_array).sum(initial=0),
-                res2_sum=((ref_array - src_array) ** 2).sum(initial=0),
-                mask_sum=mask.sum(initial=0),
+                src_sum=src_ref_sum[0],
+                ref_sum=src_ref_sum[1],
+                src2_sum=src_ref_prod[0, 0],
+                ref2_sum=src_ref_prod[1, 1],
+                src_ref_sum=src_ref_prod[0, 1],
+                res2_sum=res_array @ res_array,
+                mask_sum=src_ref_array.shape[1],
             )
             return sums_dict
 
