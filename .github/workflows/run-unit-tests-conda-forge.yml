@@ -35,7 +35,7 @@ jobs:
       - name: Install dependencies
         run: |
           conda info
-          conda install rasterio "opencv * headless*" numpy click tqdm pyyaml tabulate pytest pytest-xdist 
+          conda install rasterio "opencv * headless*" numpy click tqdm pyyaml tabulate threadpoolctl pytest pytest-xdist 
           conda list
 
       - name: Run unit tests

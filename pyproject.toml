@@ -11,6 +11,7 @@ dependencies = [
     'tqdm>=4.6',
     'pyyaml>=5.4',
     'tabulate>=0.8',
+    'threadpoolctl>=3.8',
 ]
 authors = [{ name = 'Leftfield Geospatial' }]
 license = 'AGPL-3.0-or-later'
