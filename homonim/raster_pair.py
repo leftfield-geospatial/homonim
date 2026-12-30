@@ -129,16 +129,18 @@ class RasterPairReader:
 
             if src_im.crs != ref_im.crs:
                 # reproject so that both images are in the same CRS
-                resampling = Resampling.bilinear
+                common_kwargs = dict(
+                    resampling=Resampling.bilinear, num_threads=os.cpu_count()
+                )
                 if self._proc_crs is ProcCrs.ref:
                     warn_names = ('reference', ref_name, 'source', src_name)
                     ref_im = stack.enter_context(
-                        WarpedVRT(ref_im, crs=src_im.crs, resampling=resampling)
+                        WarpedVRT(ref_im, crs=src_im.crs, **common_kwargs)
                     )
                 else:
                     warn_names = ('source', src_name, 'reference', ref_name)
                     src_im = stack.enter_context(
-                        WarpedVRT(src_im, crs=ref_im.crs, resampling=resampling)
+                        WarpedVRT(src_im, crs=ref_im.crs, **common_kwargs)
                     )
                 warnings.warn(
                     "The {} '{}' will be reprojected into the CRS of the {} '{}'.  "
