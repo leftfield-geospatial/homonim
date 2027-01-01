@@ -1,139 +1,96 @@
-"""
-    Homonim: Correction of aerial and satellite imagery to surface reflectance
-    Copyright (C) 2021 Dugal Harris
-    Email: dugalh@gmail.com
-
-    This program is free software: you can redistribute it and/or modify
-    it under the terms of the GNU Affero General Public License as
-    published by the Free Software Foundation, either version 3 of the
-    License, or any later version.
-
-    This program is distributed in the hope that it will be useful,
-    but WITHOUT ANY WARRANTY; without even the implied warranty of
-    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-    GNU Affero General Public License for more details.
-
-    You should have received a copy of the GNU Affero General Public License
-    along with this program.  If not, see <https://www.gnu.org/licenses/>.
-"""
-
-# Configuration file for the Sphinx documentation builder.
+# Copyright Leftfield Geospatial
 #
-# This file only contains a selection of the most common options. For a full
-# list see the documentation:
-# https://www.sphinx-doc.org/en/master/usage/configufexration.html
-
-# -- Path setup --------------------------------------------------------------
-
-import os
-import sys
-sys.path.insert(0, os.path.abspath('..'))
-from homonim.version import __version__
-
+# This file is part of Homonim.
+#
+# Homonim is free software: you can redistribute it and/or modify it under the terms
+# of the GNU Affero General Public License as published by the Free Software
+# Foundation, either version 3 of the License, or (at your option) any later version.
+#
+# Homonim is distributed in the hope that it will be useful, but WITHOUT ANY
+# WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+# PARTICULAR PURPOSE.  See the GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License along with
+# Homonim. If not, see <https://www.gnu.org/licenses/>.
 
 # -- Project information -----------------------------------------------------
+from homonim.version import __version__
 
-project = 'homonim'
+project = 'Homonim'
 copyright = 'Leftfield Geospatial'
 author = 'Leftfield Geospatial'
-
-# The full version, including alpha/beta/rc tags
 release = __version__
 
-
 # -- General configuration ---------------------------------------------------
-
-# Add any Sphinx extension module names here, as strings. They can be
-# extensions coming with Sphinx (named 'sphinx.ext.*') or your custom
-# ones.
 extensions = [
-    'sphinx_click',
+    'sphinx.ext.intersphinx',
     'sphinx.ext.autodoc',
-    'sphinx.ext.autosummary',
-    'sphinx.ext.napoleon',
-    'sphinx_copybutton',
-    'sphinx_gallery.load_style',
-    'jupyter_sphinx',
-    # note nbsphinx must be < 0.11 for now - see https://github.com/spatialaudio/nbsphinx/issues/655
-    'nbsphinx',
     'sphinx.ext.autosectionlabel',
-] # yapf: disable
-
-# Add any paths that contain templates here, relative to this directory.
-templates_path = ['_templates']
-
-# List of patterns, relative to source directory, that match files and
-# directories to ignore when looking for source files.
-# This pattern also affects html_static_path and html_extra_path.
-exclude_patterns = [
-    '_build', 'Thumbs.db', '.DS_Store', 'tutorials/classification.ipynb', 'tutorials/comparison.ipynb'
+    'sphinx_click',
+    'sphinx_copybutton',
+    'nbsphinx',
 ]
 
+# -- Options for source files ------------------------------------------------
+exclude_patterns = [
+    '_build',
+    '**.ipynb_checkpoints',
+    'tutorials/classification.ipynb',
+    'tutorials/comparison.ipynb',
+]
 
 # -- Options for HTML output -------------------------------------------------
+html_theme = 'furo'
+html_title = f'Homonim {__version__}'
 
-# The theme to use for HTML and HTML Help pages.  See the documentation for
-# a list of builtin themes.
-#
-html_theme = 'sphinx_rtd_theme'
+html_theme_options = {
+    # copied from https://github.com/pradyunsg/furo/blob/main/docs/conf.py
+    'footer_icons': [
+        {
+            'name': 'GitHub',
+            'url': 'https://github.com/leftfield-geospatial/homonim',
+            'html': """
+                <svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 16 16">
+                    <path fill-rule="evenodd" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"></path>
+                </svg>
+            """,  # noqa: E501
+            'class': '',
+        }
+    ],
+    'source_repository': 'https://github.com/leftfield-geospatial/homonim/',
+    'source_branch': 'main',
+    'source_directory': 'docs/',
+}
 
-# Add any paths that contain custom static files (such as style sheets) here,
-# relative to this directory. They are copied after the builtin static files,
-# so a file named "default.css" will overwrite the builtin "default.css".
-html_static_path = []
+# -- Options for intersphinx -------------------------------------------------
+intersphinx_mapping = {
+    'python': ('https://docs.python.org/3', None),
+    'rasterio': ('https://rasterio.readthedocs.io/en/stable/', None),
+}
 
 # -- Options for autodoc -----------------------------------------------------
-# see https://www.sphinx-doc.org/en/master/usage/extensions/autodoc.html
-# autodoc_mock_imports = ['rasterio', 'click']
-autosummary_generate = True
-autoclass_content = 'class'
-autodoc_class_signature = 'separated'
-autodoc_member_order = 'bysource'
-autodoc_typehints = 'both'
-# autodoc_typehints_format = 'short'
+autoclass_content = 'init'
+autodoc_member_order = 'groupwise'
+autodoc_typehints = 'description'
 
 # -- Options for nbsphinx ----------------------------------------------------
-# env.docname will be e.g. examples/l7_composite.ipynb.  The `../` is to
-# reference it from itself. preferable to link to actual version of the file
-# at the time of the doc build, than a hyperlink to github.
-# see https://github.com/aazuspan/wxee/blob/main/docs/conf.py for other
-# examples
 nbsphinx_prolog = """
 .. note::
 
    This page was generated from a Jupyter notebook. To run and interact with it, 
    you can download it :download:`here <../{{ env.docname }}.ipynb>`.
 """
-nbsphinx_thumbnails = {
-    'case_studies/regression_modelling': 'case_studies/regression_modelling-eval.png',
-    'case_studies/aerial_mosaic': 'case_studies/aerial_mosaic-corrected_mosaic.webp',
-    'case_studies/drone_mosaic': 'case_studies/drone_mosaic-src_ref_corr.jpg',
-    'case_studies/classification': 'case_studies/classification-spectral_kde.jpg',
-}
-nbsphinx_execute_arguments = [
-    '--InlineBackend.figure_formats={"svg", "pdf"}',
-    '--InlineBackend.rc=figure.dpi=96',
-]
-nbsphinx_widgets_path = ''
+# disable widget display
 nbsphinx_requirejs_path = ''
+nbsphinx_widgets_path = ''
 
-# -- Workaround for cloup arguments ------------------------------------------
-from sphinx_click import ext
+# hide prompts
+nbsphinx_input_prompt = '%.0s'
+nbsphinx_prompt_width = '0'
 
-def _format_cloup_argument(arg):
-    """Format the output of a `click.Argument` or `cloup.Argument`."""
-    if hasattr(arg, 'help'):
-        # return the argument's help if this is a cloup argument
-        yield '.. option:: {}'.format(arg.human_readable_name)
-        yield ''
-        yield ext._indent(arg.help)
-    else:
-        return ext._format_argument(arg)
-
-# overwrite sphinx_click's _format_argument with the one above
-ext._format_argument = _format_cloup_argument
-
-# -- Options for autosectionlabel ----------------------------------------------------
-# Make sure the target is unique
+# -- Options for autosectionlabel --------------------------------------------
 autosectionlabel_prefix_document = True
-autosectionlabel_maxdepth = 3  # avoid duplicate section labels for CLI examples
+autosectionlabel_maxdepth = 4  # avoid duplicate section labels for CLI examples
+
+# -- Options for linkcheck ----------------------------------------------------
+linkcheck_ignore = ['https://www.researchgate.net/*', 'https://gis.stackexchange.com/*']
